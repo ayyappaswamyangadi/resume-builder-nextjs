@@ -4,6 +4,7 @@ import * as React from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { Loader2 } from "lucide-react"
 import { RequireAuth } from "@/components/auth/RequireAuth"
+import { GuestNotice } from "@/components/auth/GuestNotice"
 import { BuilderToolbar } from "@/components/builder/BuilderToolbar"
 import { SectionsEditor } from "@/components/builder/SectionsEditor"
 import { ScaledPagePreview } from "@/components/builder/ScaledPagePreview"
@@ -45,6 +46,7 @@ function BuilderContent() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
+      <GuestNotice />
       <BuilderToolbar resume={activeResume} onOpenCustomize={() => setCustomizeOpen(true)} />
 
       <div className="border-b px-4 py-2 lg:hidden">

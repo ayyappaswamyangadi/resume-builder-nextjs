@@ -1,6 +1,7 @@
 import { create } from "zustand"
 import { produce } from "immer"
-import { createRepository, type ResumeRepository } from "@/services/repository"
+import { toast } from "sonner"
+import { createRepository, type RepositoryOwner, type ResumeRepository } from "@/services/repository"
 import { createDefaultSectionOrder, createResume, duplicateResume } from "@/lib/resume/factory"
 import { createId } from "@/lib/id"
 import { usePreferencesStore } from "@/store/preferencesStore"
@@ -46,7 +47,7 @@ interface ResumeState {
   isSaving: boolean
   lastSavedAt: string | null
 
-  setRepositoryForUser: (uid: string | null) => Promise<void>
+  setRepositoryForUser: (owner: RepositoryOwner) => Promise<void>
   refreshList: () => Promise<void>
   loadResume: (id: string) => Promise<void>
   clearActive: () => void
@@ -91,7 +92,11 @@ function performSave(get: () => ResumeState) {
   return repository
     .save(activeResume)
     .then(() => useResumeStore.setState({ isSaving: false, lastSavedAt: new Date().toISOString() }))
-    .catch(() => useResumeStore.setState({ isSaving: false }))
+    .catch((err) => {
+      console.error("[resume-save]", err)
+      useResumeStore.setState({ isSaving: false })
+      toast.error("Couldn't save your latest changes. Download a PDF to keep a copy.")
+    })
 }
 
 /** Schedules an autosave respecting the user's autosave preference; a no-op when autosave is disabled. */
@@ -111,8 +116,8 @@ export const useResumeStore = create<ResumeState>((set, get) => ({
   isSaving: false,
   lastSavedAt: null,
 
-  setRepositoryForUser: async (uid) => {
-    set({ repository: createRepository(uid), activeResume: null })
+  setRepositoryForUser: async (owner) => {
+    set({ repository: createRepository(owner), activeResume: null })
     await get().refreshList()
   },
 

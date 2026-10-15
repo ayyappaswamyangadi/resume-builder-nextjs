@@ -7,6 +7,7 @@ import { motion } from "motion/react"
 import { ArrowRight, CheckCircle2, Download, FileText, LayoutTemplate, Palette, Sparkles } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { ThemeToggle } from "@/components/shared/ThemeToggle"
+import { GuestModeDialog } from "@/components/auth/GuestModeDialog"
 import { useAuthStore } from "@/store/authStore"
 
 const FEATURES = [
@@ -40,9 +41,10 @@ const FEATURES = [
 export default function LandingPage() {
   const router = useRouter()
   const status = useAuthStore((s) => s.status)
+  const [guestDialogOpen, setGuestDialogOpen] = React.useState(false)
 
   React.useEffect(() => {
-    if (status === "authenticated") router.replace("/dashboard")
+    if (status === "authenticated" || status === "guest") router.replace("/dashboard")
   }, [status, router])
 
   return (
@@ -91,6 +93,17 @@ export default function LandingPage() {
                 Browse templates
               </Button>
             </div>
+            <p className="mt-4 text-sm text-muted-foreground">
+              Just want to try it?{" "}
+              <button
+                type="button"
+                onClick={() => setGuestDialogOpen(true)}
+                className="font-medium text-primary hover:underline"
+              >
+                Continue as guest
+              </button>{" "}
+              — no account needed.
+            </p>
           </motion.div>
         </section>
 
@@ -141,6 +154,12 @@ export default function LandingPage() {
           </div>
         </div>
       </footer>
+
+      <GuestModeDialog
+        open={guestDialogOpen}
+        onOpenChange={setGuestDialogOpen}
+        onContinue={() => router.push("/templates")}
+      />
     </div>
   )
 }

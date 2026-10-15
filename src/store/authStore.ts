@@ -12,9 +12,15 @@ import {
   type User as FirebaseUser,
 } from "firebase/auth"
 import { getFirebaseAuth, googleAuthProvider } from "@/lib/firebase/client"
+import { clearGuestFlag, endGuestSession, isGuestSession, startGuestSession } from "@/lib/guest-session"
 import type { AppUser } from "@/types/user"
 
-export type AuthStatus = "loading" | "authenticated" | "signed-out"
+export type AuthStatus = "loading" | "authenticated" | "guest" | "signed-out"
+
+/** Status to fall back to when no Firebase user is signed in. */
+function signedOutStatus(): AuthStatus {
+  return isGuestSession() ? "guest" : "signed-out"
+}
 
 function getErrorCode(err: unknown): string | undefined {
   return (err as { code?: string }).code
@@ -103,6 +109,8 @@ interface AuthState {
   signUpWithEmail: (email: string, password: string, displayName: string) => Promise<void>
   setPassword: (password: string) => Promise<boolean>
   signOutUser: () => Promise<void>
+  continueAsGuest: () => void
+  endGuestMode: () => void
   clearError: () => void
 }
 
@@ -114,16 +122,18 @@ export const useAuthStore = create<AuthState>((set) => ({
   init: () => {
     const auth = getFirebaseAuth()
     if (!auth) {
-      set({ status: "signed-out", user: null })
+      set({ status: signedOutStatus(), user: null })
       return () => {}
     }
 
     const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
       if (firebaseUser) {
+        // Guest resumes stay in the session until useAppBootstrap imports them into the account.
+        clearGuestFlag()
         set({ status: "authenticated", user: toAppUser(firebaseUser) })
         return
       }
-      set({ status: "signed-out", user: null })
+      set({ status: signedOutStatus(), user: null })
     })
     return unsubscribe
   },
@@ -216,6 +226,16 @@ export const useAuthStore = create<AuthState>((set) => ({
   signOutUser: async () => {
     const auth = getFirebaseAuth()
     if (auth) await firebaseSignOut(auth)
+    set({ status: "signed-out", user: null })
+  },
+
+  continueAsGuest: () => {
+    startGuestSession()
+    set({ status: "guest", user: null, error: null })
+  },
+
+  endGuestMode: () => {
+    endGuestSession()
     set({ status: "signed-out", user: null })
   },
 

@@ -5,8 +5,9 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
-import { Loader2 } from "lucide-react"
+import { Loader2, UserRound } from "lucide-react"
 import { AuthShell } from "@/components/auth/AuthShell"
+import { GuestModeDialog } from "@/components/auth/GuestModeDialog"
 import { GoogleIcon } from "@/components/shared/GoogleIcon"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -19,6 +20,7 @@ export default function LoginPage() {
   const router = useRouter()
   const { status, error, signInWithGoogle, signInWithEmail, clearError } = useAuthStore()
   const [isSubmitting, setIsSubmitting] = React.useState<"google" | "email" | null>(null)
+  const [guestDialogOpen, setGuestDialogOpen] = React.useState(false)
 
   React.useEffect(() => {
     if (status === "authenticated") router.replace("/dashboard")
@@ -70,6 +72,22 @@ export default function LoginPage() {
           )}
           Continue with Google
         </Button>
+        {status !== "guest" && (
+          <Button
+            variant="ghost"
+            className="w-full"
+            onClick={() => setGuestDialogOpen(true)}
+            disabled={isSubmitting !== null}
+          >
+            <UserRound className="size-4" aria-hidden="true" />
+            Continue as guest
+          </Button>
+        )}
+        <p className="text-center text-xs text-muted-foreground">
+          {status === "guest"
+            ? "Sign in to keep the resumes you made as a guest — they'll be saved to your account."
+            : "Signed-in users get every resume saved to their account, safe to come back to anytime."}
+        </p>
       </div>
 
       <div className="flex items-center gap-3">
@@ -117,6 +135,11 @@ export default function LoginPage() {
           </Button>
         </form>
       </Form>
+      <GuestModeDialog
+        open={guestDialogOpen}
+        onOpenChange={setGuestDialogOpen}
+        onContinue={() => router.push("/templates")}
+      />
     </AuthShell>
   )
 }

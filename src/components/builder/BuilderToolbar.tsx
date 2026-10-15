@@ -14,6 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { getTemplate } from "@/lib/templates/registry"
 import { downloadResumePdf } from "@/lib/pdf/export"
 import { useResumeStore } from "@/store/resumeStore"
+import { useAuthStore } from "@/store/authStore"
 import { AUTOSAVE_INTERVAL_OPTIONS, usePreferencesStore } from "@/store/preferencesStore"
 import type { Resume } from "@/types/resume"
 
@@ -22,6 +23,7 @@ export function BuilderToolbar({ resume, onOpenCustomize }: { resume: Resume; on
   const setStatus = useResumeStore((s) => s.setStatus)
   const isSaving = useResumeStore((s) => s.isSaving)
   const saveNow = useResumeStore((s) => s.saveNow)
+  const isGuest = useAuthStore((s) => s.status === "guest")
   const autosaveEnabled = usePreferencesStore((s) => s.autosaveEnabled)
   const autosaveIntervalMs = usePreferencesStore((s) => s.autosaveIntervalMs)
   const setAutosaveEnabled = usePreferencesStore((s) => s.setAutosaveEnabled)
@@ -119,7 +121,7 @@ export function BuilderToolbar({ resume, onOpenCustomize }: { resume: Resume; on
             </>
           ) : (
             <>
-              <Check className="size-3" aria-hidden="true" /> Saved
+              <Check className="size-3" aria-hidden="true" /> {isGuest ? "Saved in this tab" : "Saved"}
             </>
           )}
         </span>

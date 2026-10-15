@@ -6,6 +6,7 @@ import { toast } from "sonner"
 import { FileText } from "lucide-react"
 import { RequireAuth } from "@/components/auth/RequireAuth"
 import { AppTopbar } from "@/components/layout/AppTopbar"
+import { GuestNotice } from "@/components/auth/GuestNotice"
 import { ResumeCard } from "@/components/dashboard/ResumeCard"
 import { CreateResumeCard } from "@/components/dashboard/CreateResumeCard"
 import { ResumePreviewDialog } from "@/components/dashboard/ResumePreviewDialog"
@@ -13,9 +14,11 @@ import { PromptDialog } from "@/components/shared/PromptDialog"
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useResumeStore } from "@/store/resumeStore"
+import { useAuthStore } from "@/store/authStore"
 import { downloadResumePdf } from "@/lib/pdf/export"
 
 export default function DashboardPage() {
+  const isGuest = useAuthStore((s) => s.status === "guest")
   const {
     resumes,
     isLoading,
@@ -65,12 +68,16 @@ export default function DashboardPage() {
   return (
     <RequireAuth>
       <AppTopbar />
+      <GuestNotice />
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6">
         <div className="mb-6 flex items-center justify-between">
           <div>
             <h1 className="text-2xl font-semibold tracking-tight">My Resumes</h1>
             <p className="text-sm text-muted-foreground">
-              {resumes.length} resume{resumes.length === 1 ? "" : "s"}
+              {resumes.length} resume{resumes.length === 1 ? "" : "s"} ·{" "}
+              {isGuest
+                ? "kept in this tab only"
+                : "saved to your account — they'll be here whenever you come back"}
             </p>
           </div>
         </div>
