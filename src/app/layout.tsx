@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next"
-import { FONT_VARIABLE_CLASSNAMES, inter } from "@/constants/fonts"
+import { preload } from "react-dom"
+import { PRELOADED_FONT_FILES } from "@/constants/fonts"
 import { AppProviders } from "@/components/providers/AppProviders"
+import "./fonts.css"
 import "./globals.css"
 
 export const metadata: Metadata = {
@@ -19,10 +21,14 @@ export const viewport: Viewport = {
 }
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  for (const href of PRELOADED_FONT_FILES) {
+    preload(href, { as: "font", type: "font/woff2", crossOrigin: "anonymous" })
+  }
+
   return (
     <html
       lang="en"
-      className={`${FONT_VARIABLE_CLASSNAMES} ${inter.className} h-full antialiased`}
+      className="font-app h-full antialiased"
       suppressHydrationWarning
     >
       <body className="min-h-full flex flex-col bg-background text-foreground">

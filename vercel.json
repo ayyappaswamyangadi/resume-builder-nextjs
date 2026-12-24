@@ -4,5 +4,16 @@
       "source": "/__/auth/:path*",
       "destination": "https://resume-builder-1c0a0.firebaseapp.com/__/auth/:path*"
     }
+  ],
+  "headers": [
+    {
+      "source": "/fonts/web/:path*",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    }
   ]
 }

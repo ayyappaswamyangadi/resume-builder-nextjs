@@ -1,23 +1,22 @@
-import { Inter, Poppins, Roboto, Merriweather, Lato, Open_Sans, Montserrat } from "next/font/google"
 import type { FontFamilyId } from "@/types/resume"
 
-export const inter = Inter({ subsets: ["latin"], variable: "--font-inter", weight: ["400", "500", "600", "700"] })
-export const poppins = Poppins({ subsets: ["latin"], variable: "--font-poppins", weight: ["400", "500", "600", "700"] })
-export const roboto = Roboto({ subsets: ["latin"], variable: "--font-roboto", weight: ["400", "500", "700"] })
-export const merriweather = Merriweather({ subsets: ["latin"], variable: "--font-merriweather", weight: ["400", "700"] })
-export const lato = Lato({ subsets: ["latin"], variable: "--font-lato", weight: ["400", "700"] })
-export const openSans = Open_Sans({ subsets: ["latin"], variable: "--font-open-sans", weight: ["400", "600", "700"] })
-export const montserrat = Montserrat({ subsets: ["latin"], variable: "--font-montserrat", weight: ["400", "500", "600", "700"] })
+// The @font-face rules and --font-* variables live in src/app/fonts.css (self-hosted, no
+// build-time download from Google Fonts).
 
-export const FONT_VARIABLE_CLASSNAMES = [
-  inter.variable,
-  poppins.variable,
-  roboto.variable,
-  merriweather.variable,
-  lato.variable,
-  openSans.variable,
-  montserrat.variable,
-].join(" ")
+/** Latin faces to preload so the UI and resume preview don't flash fallback fonts. */
+export const PRELOADED_FONT_FILES = [
+  "inter-latin",
+  "poppins-400-latin",
+  "poppins-500-latin",
+  "poppins-600-latin",
+  "poppins-700-latin",
+  "roboto-latin",
+  "merriweather-latin",
+  "lato-400-latin",
+  "lato-700-latin",
+  "open-sans-latin",
+  "montserrat-latin",
+].map((name) => `/fonts/web/${name}.woff2`)
 
 export interface FontOption {
   id: FontFamilyId
