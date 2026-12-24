@@ -8,13 +8,15 @@ A production-ready resume builder: live split-pane editor, 10 professionally des
 |---|---|
 | Framework | Next.js 15 (App Router), React 19, TypeScript (strict) |
 | Styling | Tailwind CSS v4, shadcn/ui (Base UI primitives, not Radix — see note below) |
+| Icons, toasts & theming | lucide-react, Sonner, next-themes |
 | Animation | Motion (`motion/react`, the successor to Framer Motion) |
 | Forms & validation | React Hook Form + Zod |
-| State | Zustand |
+| State | Redux Toolkit + React Redux |
+| Rich text editing | Tiptap |
 | Drag & drop | dnd-kit (pointer + keyboard sensors) |
 | PDF export | @react-pdf/renderer (client-only, vector, selectable text) |
 | Backend | Firebase Auth, Cloud Firestore, Firebase Storage |
-| Hosting | Firebase Hosting (static export) |
+| Hosting | Static export, configured for Firebase Hosting and Vercel |
 
 > **Note on shadcn/ui:** the installed shadcn CLI version generates components on top of **Base UI**, not Radix. There is no `asChild` prop — polymorphism goes through a `render={<Link .../>}` prop instead. Keep this in mind if you add new shadcn components.
 
@@ -60,7 +62,7 @@ src/
   services/
     ai/                Placeholder AI functions
     repository/        LocalResumeRepository (guest) / FirestoreResumeRepository (signed-in)
-  store/               Zustand stores (auth, resume)
+  store/               Redux Toolkit store: slices (auth, resume, preferences), listeners, typed hooks
   types/               Shared TypeScript types
 public/fonts/          Self-hosted Google Font TTFs, used by @react-pdf/renderer
 ```
