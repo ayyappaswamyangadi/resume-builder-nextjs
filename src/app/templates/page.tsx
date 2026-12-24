@@ -8,14 +8,14 @@ import { TemplateCard } from "@/components/gallery/TemplateCard"
 import { GuestModeDialog } from "@/components/auth/GuestModeDialog"
 import { GuestNotice } from "@/components/auth/GuestNotice"
 import { TEMPLATE_LIST } from "@/lib/templates/registry"
-import { useAuthStore } from "@/store/authStore"
-import { useResumeStore } from "@/store/resumeStore"
+import { useAppDispatch, useAppSelector } from "@/store/hooks"
+import { createNew } from "@/store/resumeSlice"
 import type { TemplateId } from "@/types/resume"
 
 export default function TemplatesPage() {
   const router = useRouter()
-  const status = useAuthStore((s) => s.status)
-  const createNew = useResumeStore((s) => s.createNew)
+  const dispatch = useAppDispatch()
+  const status = useAppSelector((s) => s.auth.status)
   const [creatingId, setCreatingId] = React.useState<TemplateId | null>(null)
   const [pendingTemplateId, setPendingTemplateId] = React.useState<TemplateId | null>(null)
 
@@ -31,7 +31,7 @@ export default function TemplatesPage() {
   async function createAndOpen(templateId: TemplateId) {
     setCreatingId(templateId)
     try {
-      const resume = await createNew(templateId)
+      const resume = await dispatch(createNew({ templateId })).unwrap()
       router.push(`/builder?resumeId=${resume.id}`)
     } catch {
       toast.error("Couldn't create the resume. Please try again.")

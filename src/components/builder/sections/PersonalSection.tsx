@@ -11,7 +11,8 @@ import { Button } from "@/components/ui/button"
 import { ProfilePhoto } from "@/components/templates/primitives/ProfilePhoto"
 import { personalDetailsSchema, type PersonalDetailsFormValues } from "@/lib/validation/resume"
 import { useDebouncedCallback } from "@/hooks/useDebouncedCallback"
-import { useResumeStore } from "@/store/resumeStore"
+import { useAppDispatch } from "@/store/hooks"
+import { setPersonal as setPersonalAction } from "@/store/resumeSlice"
 import type { PersonalDetails } from "@/types/resume"
 
 const FIELDS: { name: keyof PersonalDetailsFormValues; label: string; placeholder?: string; half?: boolean; multiline?: boolean }[] = [
@@ -35,7 +36,11 @@ function readFileAsDataUrl(file: File): Promise<string> {
 }
 
 export function PersonalSection({ personal, showPhotoUpload }: { personal: PersonalDetails; showPhotoUpload: boolean }) {
-  const setPersonal = useResumeStore((s) => s.setPersonal)
+  const dispatch = useAppDispatch()
+  const setPersonal = React.useCallback(
+    (patch: Partial<PersonalDetails>) => dispatch(setPersonalAction(patch)),
+    [dispatch]
+  )
   const fileInputRef = React.useRef<HTMLInputElement>(null)
 
   const form = useForm<PersonalDetailsFormValues>({

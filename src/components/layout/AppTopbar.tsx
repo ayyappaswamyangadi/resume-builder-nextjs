@@ -18,12 +18,15 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { ThemeToggle } from "@/components/shared/ThemeToggle"
 import { SetPasswordDialog } from "@/components/auth/SetPasswordDialog"
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog"
-import { useAuthStore } from "@/store/authStore"
+import { useAppDispatch, useAppSelector } from "@/store/hooks"
+import { endGuestMode, signOutUser } from "@/store/authSlice"
 
 export function AppTopbar() {
   const pathname = usePathname()
   const router = useRouter()
-  const { user, status, signOutUser, endGuestMode } = useAuthStore()
+  const dispatch = useAppDispatch()
+  const user = useAppSelector((s) => s.auth.user)
+  const status = useAppSelector((s) => s.auth.status)
   const isGuest = status === "guest"
   const [isSigningOut, setIsSigningOut] = React.useState(false)
   const [setPasswordOpen, setSetPasswordOpen] = React.useState(false)
@@ -34,7 +37,7 @@ export function AppTopbar() {
     if (isSigningOut) return
     setIsSigningOut(true)
     try {
-      await signOutUser()
+      await dispatch(signOutUser()).unwrap()
       router.replace("/login")
     } catch {
       setIsSigningOut(false)
@@ -42,7 +45,7 @@ export function AppTopbar() {
   }
 
   function handleEndGuest() {
-    endGuestMode()
+    dispatch(endGuestMode())
     router.replace("/")
   }
 

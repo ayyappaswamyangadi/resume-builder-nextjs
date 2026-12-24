@@ -11,7 +11,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import { useAuthStore } from "@/store/authStore"
+import { useAppDispatch } from "@/store/hooks"
+import { continueAsGuest } from "@/store/authSlice"
 
 const NOTES = [
   {
@@ -42,7 +43,7 @@ export function GuestModeDialog({
   onOpenChange: (open: boolean) => void
   onContinue: () => void
 }) {
-  const continueAsGuest = useAuthStore((s) => s.continueAsGuest)
+  const dispatch = useAppDispatch()
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -67,7 +68,7 @@ export function GuestModeDialog({
           </Button>
           <Button
             onClick={() => {
-              continueAsGuest()
+              dispatch(continueAsGuest())
               onOpenChange(false)
               onContinue()
             }}

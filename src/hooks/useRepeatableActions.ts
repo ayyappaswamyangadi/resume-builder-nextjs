@@ -1,21 +1,19 @@
 "use client"
 
-import { useResumeStore, type RepeatableKey } from "@/store/resumeStore"
+import { useAppDispatch } from "@/store/hooks"
+import { addItem, removeItem, reorderItems, updateItem, type RepeatableKey } from "@/store/resumeSlice"
 import type { ResumeData } from "@/types/resume"
 
 /** Binds the resume store's generic array CRUD actions to one ResumeData key, for use with <RepeatableSection>. */
 export function useRepeatableActions<K extends RepeatableKey>(key: K) {
-  const addItem = useResumeStore((s) => s.addItem)
-  const updateItem = useResumeStore((s) => s.updateItem)
-  const removeItem = useResumeStore((s) => s.removeItem)
-  const reorderItems = useResumeStore((s) => s.reorderItems)
+  const dispatch = useAppDispatch()
 
   type Item = ResumeData[K][number]
 
   return {
-    onAdd: (item: Item) => addItem(key, item),
-    onUpdate: (item: Item & { id: string }) => updateItem(key, item.id, item),
-    onRemove: (id: string) => removeItem(key, id),
-    onReorder: (items: ResumeData[K]) => reorderItems(key, items),
+    onAdd: (item: Item) => dispatch(addItem(key, item)),
+    onUpdate: (item: Item & { id: string }) => dispatch(updateItem(key, item.id, item)),
+    onRemove: (id: string) => dispatch(removeItem(key, id)),
+    onReorder: (items: ResumeData[K]) => dispatch(reorderItems(key, items)),
   }
 }

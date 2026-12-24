@@ -13,12 +13,15 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Separator } from "@/components/ui/separator"
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form"
-import { useAuthStore } from "@/store/authStore"
+import { useAppDispatch, useAppSelector } from "@/store/hooks"
+import { clearError, signInWithGoogle, signInWithEmail } from "@/store/authSlice"
 import { loginSchema, type LoginFormValues } from "@/lib/validation/auth"
 
 export default function LoginPage() {
   const router = useRouter()
-  const { status, error, signInWithGoogle, signInWithEmail, clearError } = useAuthStore()
+  const dispatch = useAppDispatch()
+  const status = useAppSelector((s) => s.auth.status)
+  const error = useAppSelector((s) => s.auth.error)
   const [isSubmitting, setIsSubmitting] = React.useState<"google" | "email" | null>(null)
   const [guestDialogOpen, setGuestDialogOpen] = React.useState(false)
 
@@ -33,15 +36,15 @@ export default function LoginPage() {
 
   async function onSubmit(values: LoginFormValues) {
     setIsSubmitting("email")
-    clearError()
-    await signInWithEmail(values.email, values.password)
+    dispatch(clearError())
+    await dispatch(signInWithEmail({ email: values.email, password: values.password }))
     setIsSubmitting(null)
   }
 
   async function handleGoogle() {
     setIsSubmitting("google")
-    clearError()
-    await signInWithGoogle()
+    dispatch(clearError())
+    await dispatch(signInWithGoogle())
     setIsSubmitting(null)
   }
 

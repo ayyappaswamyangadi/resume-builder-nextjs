@@ -13,21 +13,17 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { getTemplate } from "@/lib/templates/registry"
 import { downloadResumePdf } from "@/lib/pdf/export"
-import { useResumeStore } from "@/store/resumeStore"
-import { useAuthStore } from "@/store/authStore"
-import { AUTOSAVE_INTERVAL_OPTIONS, usePreferencesStore } from "@/store/preferencesStore"
+import { useAppDispatch, useAppSelector } from "@/store/hooks"
+import { rename, saveNow, setStatus } from "@/store/resumeSlice"
+import { AUTOSAVE_INTERVAL_OPTIONS, setAutosaveEnabled, setAutosaveIntervalMs } from "@/store/preferencesSlice"
 import type { Resume } from "@/types/resume"
 
 export function BuilderToolbar({ resume, onOpenCustomize }: { resume: Resume; onOpenCustomize: () => void }) {
-  const rename = useResumeStore((s) => s.rename)
-  const setStatus = useResumeStore((s) => s.setStatus)
-  const isSaving = useResumeStore((s) => s.isSaving)
-  const saveNow = useResumeStore((s) => s.saveNow)
-  const isGuest = useAuthStore((s) => s.status === "guest")
-  const autosaveEnabled = usePreferencesStore((s) => s.autosaveEnabled)
-  const autosaveIntervalMs = usePreferencesStore((s) => s.autosaveIntervalMs)
-  const setAutosaveEnabled = usePreferencesStore((s) => s.setAutosaveEnabled)
-  const setAutosaveIntervalMs = usePreferencesStore((s) => s.setAutosaveIntervalMs)
+  const dispatch = useAppDispatch()
+  const isSaving = useAppSelector((s) => s.resume.isSaving)
+  const isGuest = useAppSelector((s) => s.auth.status === "guest")
+  const autosaveEnabled = useAppSelector((s) => s.preferences.autosaveEnabled)
+  const autosaveIntervalMs = useAppSelector((s) => s.preferences.autosaveIntervalMs)
   const [title, setTitle] = React.useState(resume.title)
   const [isDownloading, setIsDownloading] = React.useState(false)
   const [isSavingNow, setIsSavingNow] = React.useState(false)
@@ -41,7 +37,7 @@ export function BuilderToolbar({ resume, onOpenCustomize }: { resume: Resume; on
     if (!trimmed || trimmed === resume.title) return
     setIsRenaming(true)
     try {
-      await rename(resume.id, trimmed)
+      await dispatch(rename({ id: resume.id, title: trimmed }))
     } finally {
       setIsRenaming(false)
     }
@@ -50,7 +46,7 @@ export function BuilderToolbar({ resume, onOpenCustomize }: { resume: Resume; on
   async function handleToggleStatus() {
     setIsTogglingStatus(true)
     try {
-      await setStatus(resume.id, resume.status === "complete" ? "draft" : "complete")
+      await dispatch(setStatus({ id: resume.id, status: resume.status === "complete" ? "draft" : "complete" }))
     } finally {
       setIsTogglingStatus(false)
     }
@@ -71,7 +67,7 @@ export function BuilderToolbar({ resume, onOpenCustomize }: { resume: Resume; on
   async function handleSaveNow() {
     setIsSavingNow(true)
     try {
-      await saveNow()
+      await dispatch(saveNow())
     } finally {
       setIsSavingNow(false)
     }
@@ -147,7 +143,7 @@ export function BuilderToolbar({ resume, onOpenCustomize }: { resume: Resume; on
             <Label htmlFor="autosave-toggle" className="text-sm font-medium">
               Autosave
             </Label>
-            <Switch id="autosave-toggle" checked={autosaveEnabled} onCheckedChange={setAutosaveEnabled} />
+            <Switch id="autosave-toggle" checked={autosaveEnabled} onCheckedChange={(enabled) => dispatch(setAutosaveEnabled(enabled))} />
           </div>
           <p className="text-xs text-muted-foreground">
             {autosaveEnabled
@@ -160,7 +156,7 @@ export function BuilderToolbar({ resume, onOpenCustomize }: { resume: Resume; on
             </Label>
             <Select
               value={String(autosaveIntervalMs)}
-              onValueChange={(value) => setAutosaveIntervalMs(Number(value))}
+              onValueChange={(value) => dispatch(setAutosaveIntervalMs(Number(value)))}
             >
               <SelectTrigger id="autosave-interval" size="sm" disabled={!autosaveEnabled}>
                 <SelectValue />

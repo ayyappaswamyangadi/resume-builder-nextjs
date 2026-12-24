@@ -8,7 +8,7 @@ import { ArrowRight, CheckCircle2, Download, FileText, LayoutTemplate, Palette, 
 import { Button } from "@/components/ui/button"
 import { ThemeToggle } from "@/components/shared/ThemeToggle"
 import { GuestModeDialog } from "@/components/auth/GuestModeDialog"
-import { useAuthStore } from "@/store/authStore"
+import { useAppSelector } from "@/store/hooks"
 
 const FEATURES = [
   {
@@ -40,7 +40,7 @@ const FEATURES = [
 
 export default function LandingPage() {
   const router = useRouter()
-  const status = useAuthStore((s) => s.status)
+  const status = useAppSelector((s) => s.auth.status)
   const [guestDialogOpen, setGuestDialogOpen] = React.useState(false)
 
   React.useEffect(() => {

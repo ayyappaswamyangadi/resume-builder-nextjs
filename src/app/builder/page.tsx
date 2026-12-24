@@ -12,19 +12,22 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { CustomizationPanel } from "@/components/customization/CustomizationPanel"
 import { getTemplate } from "@/lib/templates/registry"
-import { useResumeStore } from "@/store/resumeStore"
+import { useAppDispatch, useAppSelector } from "@/store/hooks"
+import { loadResume } from "@/store/resumeSlice"
 
 function BuilderContent() {
   const searchParams = useSearchParams()
   const router = useRouter()
   const resumeId = searchParams.get("resumeId")
-  const { activeResume, loadResume, isResumeLoading } = useResumeStore()
+  const dispatch = useAppDispatch()
+  const activeResume = useAppSelector((s) => s.resume.activeResume)
+  const isResumeLoading = useAppSelector((s) => s.resume.isResumeLoading)
   const [customizeOpen, setCustomizeOpen] = React.useState(false)
   const [mobileView, setMobileView] = React.useState<"edit" | "preview">("edit")
 
   React.useEffect(() => {
-    if (resumeId) loadResume(resumeId)
-  }, [resumeId, loadResume])
+    if (resumeId) dispatch(loadResume(resumeId))
+  }, [resumeId, dispatch])
 
   React.useEffect(() => {
     if (!isResumeLoading && resumeId && activeResume === null) {
