@@ -13,24 +13,17 @@ import { ResumePreviewDialog } from "@/components/dashboard/ResumePreviewDialog"
 import { PromptDialog } from "@/components/shared/PromptDialog"
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog"
 import { Skeleton } from "@/components/ui/skeleton"
-import { useResumeStore } from "@/store/resumeStore"
-import { useAuthStore } from "@/store/authStore"
+import { useAppDispatch, useAppSelector } from "@/store/hooks"
+import { duplicate, getRepository, loadResume, refreshList, remove, rename, setStatus } from "@/store/resumeSlice"
 import { downloadResumePdf } from "@/lib/pdf/export"
 
 export default function DashboardPage() {
-  const isGuest = useAuthStore((s) => s.status === "guest")
-  const {
-    resumes,
-    isLoading,
-    isResumeLoading,
-    refreshList,
-    duplicate,
-    remove,
-    rename,
-    setStatus,
-    loadResume,
-    activeResume,
-  } = useResumeStore()
+  const dispatch = useAppDispatch()
+  const isGuest = useAppSelector((s) => s.auth.status === "guest")
+  const resumes = useAppSelector((s) => s.resume.resumes)
+  const isLoading = useAppSelector((s) => s.resume.isLoading)
+  const isResumeLoading = useAppSelector((s) => s.resume.isResumeLoading)
+  const activeResume = useAppSelector((s) => s.resume.activeResume)
 
   const [renamingId, setRenamingId] = React.useState<string | null>(null)
   const [deletingId, setDeletingId] = React.useState<string | null>(null)
@@ -38,15 +31,15 @@ export default function DashboardPage() {
   const [pendingId, setPendingId] = React.useState<string | null>(null)
 
   React.useEffect(() => {
-    refreshList()
-  }, [refreshList])
+    dispatch(refreshList())
+  }, [dispatch])
 
   const renamingResume = resumes.find((r) => r.id === renamingId)
   const deletingResume = resumes.find((r) => r.id === deletingId)
 
   async function handlePreview(id: string) {
     setPreviewingId(id)
-    await loadResume(id)
+    await dispatch(loadResume(id))
   }
 
   function withPending(id: string, promise: Promise<unknown>) {
@@ -56,7 +49,7 @@ export default function DashboardPage() {
   }
 
   async function handleDownload(id: string) {
-    const resume = await useResumeStore.getState().repository.get(id)
+    const resume = await getRepository().get(id)
     if (!resume) return
     toast.promise(downloadResumePdf(resume), {
       loading: "Preparing PDF…",
@@ -111,7 +104,7 @@ export default function DashboardPage() {
                   isBusy={pendingId === resume.id}
                   onPreview={() => handlePreview(resume.id)}
                   onDuplicate={() =>
-                    toast.promise(withPending(resume.id, duplicate(resume.id)), {
+                    toast.promise(withPending(resume.id, dispatch(duplicate(resume.id)).unwrap()), {
                       loading: "Duplicating…",
                       success: "Resume duplicated",
                       error: "Couldn't duplicate the resume",
@@ -124,7 +117,9 @@ export default function DashboardPage() {
                     toast.promise(
                       withPending(
                         resume.id,
-                        setStatus(resume.id, resume.status === "complete" ? "draft" : "complete")
+                        dispatch(
+                          setStatus({ id: resume.id, status: resume.status === "complete" ? "draft" : "complete" })
+                        ).unwrap()
                       ),
                       {
                         loading: "Updating…",
@@ -148,7 +143,7 @@ export default function DashboardPage() {
         defaultValue={renamingResume?.title ?? ""}
         onConfirm={(value) =>
           renamingId &&
-          toast.promise(withPending(renamingId, rename(renamingId, value)), {
+          toast.promise(withPending(renamingId, dispatch(rename({ id: renamingId, title: value })).unwrap()), {
             loading: "Renaming…",
             success: "Resume renamed",
             error: "Couldn't rename the resume",
@@ -165,7 +160,7 @@ export default function DashboardPage() {
         destructive
         onConfirm={() => {
           if (deletingId) {
-            toast.promise(withPending(deletingId, remove(deletingId)), {
+            toast.promise(withPending(deletingId, dispatch(remove(deletingId)).unwrap()), {
               loading: "Deleting…",
               success: "Resume deleted",
               error: "Couldn't delete the resume",

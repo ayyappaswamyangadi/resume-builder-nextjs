@@ -15,7 +15,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import { useAuthStore } from "@/store/authStore"
+import { useAppDispatch, useAppSelector } from "@/store/hooks"
+import { clearError, setPassword } from "@/store/authSlice"
 import { setPasswordSchema, type SetPasswordFormValues } from "@/lib/validation/auth"
 
 export function SetPasswordDialog({
@@ -25,7 +26,8 @@ export function SetPasswordDialog({
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
-  const { error, setPassword, clearError } = useAuthStore()
+  const dispatch = useAppDispatch()
+  const error = useAppSelector((s) => s.auth.error)
   const [isSubmitting, setIsSubmitting] = React.useState(false)
 
   const form = useForm<SetPasswordFormValues>({
@@ -36,17 +38,17 @@ export function SetPasswordDialog({
   React.useEffect(() => {
     if (open) {
       form.reset()
-      clearError()
+      dispatch(clearError())
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
 
   async function onSubmit(values: SetPasswordFormValues) {
     setIsSubmitting(true)
-    clearError()
-    const success = await setPassword(values.password)
+    dispatch(clearError())
+    const result = await dispatch(setPassword(values.password))
     setIsSubmitting(false)
-    if (success) onOpenChange(false)
+    if (setPassword.fulfilled.match(result)) onOpenChange(false)
   }
 
   return (

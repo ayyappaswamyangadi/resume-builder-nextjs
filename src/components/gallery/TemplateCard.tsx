@@ -56,10 +56,15 @@ export function TemplateCard({
   template,
   onSelect,
   isCreating,
+  isCurrent = false,
+  actionLabel = "Use this template",
 }: {
   template: TemplateDefinition
   onSelect: () => void
   isCreating: boolean
+  /** Marks the template the resume being edited already uses. */
+  isCurrent?: boolean
+  actionLabel?: string
 }) {
   const Preview = template.PreviewComponent
 
@@ -70,7 +75,7 @@ export function TemplateCard({
       animate={{ opacity: 1, y: 0 }}
       whileHover={{ y: -4 }}
       transition={{ duration: 0.25 }}
-      className="flex flex-col overflow-hidden rounded-xl border bg-card shadow-sm"
+      className={`flex flex-col overflow-hidden rounded-xl border bg-card shadow-sm ${isCurrent ? "ring-2 ring-primary" : ""}`}
     >
       <div className="relative h-64 overflow-hidden bg-muted/40 p-3">
         <div className="pointer-events-none origin-top scale-[0.62]">
@@ -113,13 +118,18 @@ export function TemplateCard({
             </Badge>
           ))}
         </div>
-        <Button className="mt-auto w-full" onClick={onSelect} disabled={isCreating}>
+        <Button
+          className="mt-auto w-full"
+          variant={isCurrent ? "outline" : "default"}
+          onClick={onSelect}
+          disabled={isCreating}
+        >
           {isCreating ? (
             <Loader2 className="size-4 animate-spin" aria-hidden="true" />
           ) : (
             <Check className="size-4" aria-hidden="true" />
           )}
-          Use this template
+          {isCurrent ? "Current template" : actionLabel}
         </Button>
       </div>
     </motion.div>

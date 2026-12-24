@@ -1,18 +1,17 @@
 "use client"
 
-import { useResumeStore } from "@/store/resumeStore"
+import { useAppDispatch } from "@/store/hooks"
+import { addCustomItem, removeCustomItem, reorderCustomItems, updateCustomItem } from "@/store/resumeSlice"
+import type { CustomSectionItem } from "@/types/resume"
 
 /** Binds the resume store's custom-section-item CRUD actions to one custom section id. */
 export function useCustomSectionActions(sectionId: string) {
-  const addCustomItem = useResumeStore((s) => s.addCustomItem)
-  const updateCustomItem = useResumeStore((s) => s.updateCustomItem)
-  const removeCustomItem = useResumeStore((s) => s.removeCustomItem)
-  const reorderCustomItems = useResumeStore((s) => s.reorderCustomItems)
+  const dispatch = useAppDispatch()
 
   return {
-    onAdd: (item: Parameters<typeof addCustomItem>[1]) => addCustomItem(sectionId, item),
-    onUpdate: (item: Parameters<typeof updateCustomItem>[1]) => updateCustomItem(sectionId, item),
-    onRemove: (id: string) => removeCustomItem(sectionId, id),
-    onReorder: (items: Parameters<typeof reorderCustomItems>[1]) => reorderCustomItems(sectionId, items),
+    onAdd: (item: CustomSectionItem) => dispatch(addCustomItem({ sectionId, item })),
+    onUpdate: (item: CustomSectionItem) => dispatch(updateCustomItem({ sectionId, item })),
+    onRemove: (itemId: string) => dispatch(removeCustomItem({ sectionId, itemId })),
+    onReorder: (items: CustomSectionItem[]) => dispatch(reorderCustomItems({ sectionId, items })),
   }
 }

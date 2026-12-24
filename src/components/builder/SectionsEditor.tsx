@@ -26,20 +26,23 @@ import {
   volunteerConfig,
 } from "@/constants/section-configs"
 import { useRepeatableActions } from "@/hooks/useRepeatableActions"
-import { useResumeStore } from "@/store/resumeStore"
+import { useAppDispatch } from "@/store/hooks"
+import {
+  addCustomSection,
+  removeCustomSection,
+  reorderSections,
+  setHobbies,
+  setObjective,
+  setSummary,
+  toggleSectionCollapsed,
+  toggleSectionVisibility,
+} from "@/store/resumeSlice"
 import { generateCareerObjective, improveSummary } from "@/services/ai"
 import { getTemplate } from "@/lib/templates/registry"
 import type { Resume, SectionMeta } from "@/types/resume"
 
 export function SectionsEditor({ resume }: { resume: Resume }) {
-  const reorderSections = useResumeStore((s) => s.reorderSections)
-  const toggleSectionVisibility = useResumeStore((s) => s.toggleSectionVisibility)
-  const toggleSectionCollapsed = useResumeStore((s) => s.toggleSectionCollapsed)
-  const setSummary = useResumeStore((s) => s.setSummary)
-  const setObjective = useResumeStore((s) => s.setObjective)
-  const setHobbies = useResumeStore((s) => s.setHobbies)
-  const addCustomSection = useResumeStore((s) => s.addCustomSection)
-  const removeCustomSection = useResumeStore((s) => s.removeCustomSection)
+  const dispatch = useAppDispatch()
 
   const [addingSection, setAddingSection] = React.useState(false)
   const sensors = useSensors(
@@ -69,7 +72,7 @@ export function SectionsEditor({ resume }: { resume: Resume }) {
     const newIndex = rest.findIndex((s) => s.ref === over.id)
     if (oldIndex === -1 || newIndex === -1) return
     const reordered = arrayMove(rest, oldIndex, newIndex)
-    reorderSections(personalMeta ? [personalMeta, ...reordered] : reordered)
+    dispatch(reorderSections(personalMeta ? [personalMeta, ...reordered] : reordered))
   }
 
   function renderContent(meta: SectionMeta) {
@@ -78,7 +81,7 @@ export function SectionsEditor({ resume }: { resume: Resume }) {
         return (
           <SingleTextSection
             value={resume.data.summary}
-            onChange={setSummary}
+            onChange={(value) => dispatch(setSummary(value))}
             placeholder="A brief 2–3 sentence summary of your experience and strengths…"
             aiLabel="Improve with AI"
             onAiAssist={() => improveSummary(resume.data.summary, resume.data.personal.role)}
@@ -88,14 +91,14 @@ export function SectionsEditor({ resume }: { resume: Resume }) {
         return (
           <SingleTextSection
             value={resume.data.objective}
-            onChange={setObjective}
+            onChange={(value) => dispatch(setObjective(value))}
             placeholder="What you're looking for in your next role…"
             aiLabel="Generate with AI"
             onAiAssist={() => generateCareerObjective(resume.data.personal.role)}
           />
         )
       case "hobbies":
-        return <HobbiesSection hobbies={resume.data.hobbies} onChange={setHobbies} />
+        return <HobbiesSection hobbies={resume.data.hobbies} onChange={(value) => dispatch(setHobbies(value))} />
       case "experience":
         return <RepeatableSection config={experienceConfig} items={resume.data.experience} {...experience} />
       case "education":
@@ -138,7 +141,7 @@ export function SectionsEditor({ resume }: { resume: Resume }) {
           pinned
           collapsed={personalMeta.collapsed}
           onToggleVisible={() => {}}
-          onToggleCollapsed={() => toggleSectionCollapsed("personal")}
+          onToggleCollapsed={() => dispatch(toggleSectionCollapsed("personal"))}
         >
           <PersonalSection personal={resume.data.personal} showPhotoUpload={template.hasPhoto} />
         </SectionShell>
@@ -154,9 +157,9 @@ export function SectionsEditor({ resume }: { resume: Resume }) {
                 label={meta.label}
                 visible={meta.visible}
                 collapsed={meta.collapsed}
-                onToggleVisible={() => toggleSectionVisibility(meta.ref)}
-                onToggleCollapsed={() => toggleSectionCollapsed(meta.ref)}
-                onDelete={meta.ref.startsWith("custom:") ? () => removeCustomSection(meta.ref.slice(7)) : undefined}
+                onToggleVisible={() => dispatch(toggleSectionVisibility(meta.ref))}
+                onToggleCollapsed={() => dispatch(toggleSectionCollapsed(meta.ref))}
+                onDelete={meta.ref.startsWith("custom:") ? () => dispatch(removeCustomSection(meta.ref.slice(7))) : undefined}
               >
                 {renderContent(meta)}
               </SectionShell>
@@ -175,7 +178,7 @@ export function SectionsEditor({ resume }: { resume: Resume }) {
         title="Add custom section"
         label="Section title"
         confirmLabel="Add"
-        onConfirm={(title) => addCustomSection(title)}
+        onConfirm={(title) => dispatch(addCustomSection(title))}
       />
     </div>
   )

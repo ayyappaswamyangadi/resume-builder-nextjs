@@ -2,11 +2,11 @@
 
 import Link from "next/link"
 import { AlertTriangle } from "lucide-react"
-import { useAuthStore } from "@/store/authStore"
+import { useAppSelector } from "@/store/hooks"
 
 /** Persistent reminder that guest work is lost when the tab closes. Renders nothing for signed-in users. */
 export function GuestNotice() {
-  const status = useAuthStore((s) => s.status)
+  const status = useAppSelector((s) => s.auth.status)
   if (status !== "guest") return null
 
   return (

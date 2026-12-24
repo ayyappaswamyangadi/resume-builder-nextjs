@@ -3,11 +3,11 @@
 import * as React from "react"
 import { useRouter } from "next/navigation"
 import { Loader2 } from "lucide-react"
-import { useAuthStore } from "@/store/authStore"
+import { useAppSelector } from "@/store/hooks"
 
 /** Lets signed-in users and guests through; everyone else is sent to /login. */
 export function RequireAuth({ children }: { children: React.ReactNode }) {
-  const status = useAuthStore((s) => s.status)
+  const status = useAppSelector((s) => s.auth.status)
   const router = useRouter()
   const allowed = status === "authenticated" || status === "guest"
 

@@ -7,7 +7,8 @@ import { Separator } from "@/components/ui/separator"
 import { ColorSwatchPicker } from "@/components/customization/ColorSwatchPicker"
 import { ACCENT_COLOR_PRESETS, PRIMARY_COLOR_PRESETS } from "@/constants/colors"
 import { FONT_OPTIONS } from "@/constants/fonts"
-import { useResumeStore } from "@/store/resumeStore"
+import { useAppDispatch } from "@/store/hooks"
+import { setCustomization as setCustomizationAction } from "@/store/resumeSlice"
 import type { CustomizationConfig, HeadingStyle, IconStyle } from "@/types/resume"
 
 const HEADING_STYLES: { value: HeadingStyle; label: string }[] = [
@@ -25,7 +26,8 @@ const ICON_STYLES: { value: IconStyle; label: string }[] = [
 ]
 
 export function CustomizationPanel({ customization }: { customization: CustomizationConfig }) {
-  const setCustomization = useResumeStore((s) => s.setCustomization)
+  const dispatch = useAppDispatch()
+  const setCustomization = (patch: Partial<CustomizationConfig>) => dispatch(setCustomizationAction(patch))
 
   return (
     <div className="space-y-6">
