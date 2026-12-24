@@ -3,7 +3,7 @@
 import * as React from "react"
 import Link from "next/link"
 import { toast } from "sonner"
-import { ArrowLeft, Check, CheckCircle2, Download, LayoutTemplate, Loader2, Palette, Settings2 } from "lucide-react"
+import { AlertCircle, ArrowLeft, Check, CheckCircle2, Circle, Download, LayoutTemplate, Loader2, Palette, Settings2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
@@ -14,13 +14,15 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { getTemplate } from "@/lib/templates/registry"
 import { downloadResumePdf } from "@/lib/pdf/export"
 import { useAppDispatch, useAppSelector } from "@/store/hooks"
-import { rename, saveNow, setStatus } from "@/store/resumeSlice"
+import { rename, saveNow, selectHasUnsavedChanges, setStatus } from "@/store/resumeSlice"
 import { AUTOSAVE_INTERVAL_OPTIONS, setAutosaveEnabled, setAutosaveIntervalMs } from "@/store/preferencesSlice"
 import type { Resume } from "@/types/resume"
 
 export function BuilderToolbar({ resume, onOpenCustomize }: { resume: Resume; onOpenCustomize: () => void }) {
   const dispatch = useAppDispatch()
   const isSaving = useAppSelector((s) => s.resume.isSaving)
+  const saveFailed = useAppSelector((s) => s.resume.saveFailed)
+  const hasUnsavedChanges = useAppSelector(selectHasUnsavedChanges)
   const isGuest = useAppSelector((s) => s.auth.status === "guest")
   const autosaveEnabled = useAppSelector((s) => s.preferences.autosaveEnabled)
   const autosaveIntervalMs = useAppSelector((s) => s.preferences.autosaveIntervalMs)
@@ -34,7 +36,10 @@ export function BuilderToolbar({ resume, onOpenCustomize }: { resume: Resume; on
 
   async function handleRenameBlur() {
     const trimmed = title.trim()
-    if (!trimmed || trimmed === resume.title) return
+    if (!trimmed || trimmed === resume.title) {
+      setTitle(resume.title)
+      return
+    }
     setIsRenaming(true)
     try {
       await dispatch(rename({ id: resume.id, title: trimmed }))
@@ -64,14 +69,29 @@ export function BuilderToolbar({ resume, onOpenCustomize }: { resume: Resume; on
     }
   }
 
-  async function handleSaveNow() {
+  const handleSaveNow = React.useCallback(async () => {
     setIsSavingNow(true)
     try {
       await dispatch(saveNow())
     } finally {
       setIsSavingNow(false)
     }
-  }
+  }, [dispatch])
+
+  // Ctrl/Cmd+S saves right away instead of opening the browser's "Save page" dialog.
+  React.useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent) {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "s") {
+        event.preventDefault()
+        handleSaveNow()
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown)
+    return () => window.removeEventListener("keydown", handleKeyDown)
+  }, [handleSaveNow])
+
+  const saveButtonLabel = saveFailed ? "Retry save" : "Save now"
+  const showSaveButton = !isSaving && (saveFailed || (hasUnsavedChanges && !autosaveEnabled))
 
   const template = getTemplate(resume.templateId)
 
@@ -85,6 +105,14 @@ export function BuilderToolbar({ resume, onOpenCustomize }: { resume: Resume; on
         value={title}
         onChange={(e) => setTitle(e.target.value)}
         onBlur={handleRenameBlur}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") e.currentTarget.blur()
+          if (e.key === "Escape") {
+            setTitle(resume.title)
+            requestAnimationFrame(() => (e.target as HTMLInputElement).blur())
+          }
+        }}
+        maxLength={120}
         disabled={isRenaming}
         className="h-8 w-28 min-w-0 border-none bg-transparent px-1 font-medium shadow-none focus-visible:bg-muted sm:w-48"
         aria-label="Resume title"
@@ -109,11 +137,33 @@ export function BuilderToolbar({ resume, onOpenCustomize }: { resume: Resume; on
         {resume.status === "complete" ? "Complete" : "Draft"}
       </Button>
 
-      {autosaveEnabled ? (
-        <span className="hidden items-center gap-1 text-xs text-muted-foreground sm:flex">
+      {showSaveButton ? (
+        <Button
+          variant="outline"
+          size="sm"
+          className={saveFailed ? "h-7 px-2 text-xs text-destructive" : "h-7 px-2 text-xs"}
+          onClick={handleSaveNow}
+          disabled={isSavingNow}
+          title="Save (Ctrl/⌘ + S)"
+        >
+          {isSavingNow ? (
+            <Loader2 className="size-3 animate-spin" aria-hidden="true" />
+          ) : saveFailed ? (
+            <AlertCircle className="size-3" aria-hidden="true" />
+          ) : (
+            <Check className="size-3" aria-hidden="true" />
+          )}
+          {saveButtonLabel}
+        </Button>
+      ) : (
+        <span className="hidden items-center gap-1 text-xs text-muted-foreground sm:flex" role="status" aria-live="polite">
           {isSaving ? (
             <>
               <Loader2 className="size-3 animate-spin" aria-hidden="true" /> Saving…
+            </>
+          ) : hasUnsavedChanges ? (
+            <>
+              <Circle className="size-2 fill-current" aria-hidden="true" /> Unsaved changes
             </>
           ) : (
             <>
@@ -121,15 +171,6 @@ export function BuilderToolbar({ resume, onOpenCustomize }: { resume: Resume; on
             </>
           )}
         </span>
-      ) : (
-        <Button variant="outline" size="sm" className="h-7 px-2 text-xs" onClick={handleSaveNow} disabled={isSavingNow}>
-          {isSavingNow ? (
-            <Loader2 className="size-3 animate-spin" aria-hidden="true" />
-          ) : (
-            <Check className="size-3" aria-hidden="true" />
-          )}
-          Save now
-        </Button>
       )}
 
       <Popover>
@@ -177,7 +218,7 @@ export function BuilderToolbar({ resume, onOpenCustomize }: { resume: Resume; on
         <Button
           variant="outline"
           size="sm"
-          render={<Link href="/templates" aria-label="Change template" />}
+          render={<Link href={`/templates?resumeId=${resume.id}`} aria-label="Change template" />}
         >
           <LayoutTemplate className="size-4" aria-hidden="true" />
           <span className="hidden sm:inline">Change template</span>

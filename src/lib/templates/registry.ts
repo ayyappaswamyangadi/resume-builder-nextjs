@@ -578,6 +578,10 @@ export const TEMPLATE_REGISTRY: Record<TemplateId, TemplateDefinition> = {
 
 export const TEMPLATE_LIST = Object.values(TEMPLATE_REGISTRY)
 
+/**
+ * Looks up a template. Falls back to the first template for unknown ids (e.g. a resume saved with a
+ * template that has since been renamed or removed) so old resumes still open instead of crashing.
+ */
 export function getTemplate(id: TemplateId): TemplateDefinition {
-  return TEMPLATE_REGISTRY[id]
+  return TEMPLATE_REGISTRY[id] ?? TEMPLATE_LIST[0]
 }

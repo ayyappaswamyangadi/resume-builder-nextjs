@@ -3,6 +3,8 @@ import { toast } from "sonner"
 import { createRepository, type RepositoryOwner, type ResumeRepository } from "@/services/repository"
 import { createResume, duplicateResume } from "@/lib/resume/factory"
 import { createId } from "@/lib/id"
+import { getTemplate } from "@/lib/templates/registry"
+import type { RootState } from "@/store"
 import { createAppAsyncThunk } from "@/store/createAppAsyncThunk"
 import type {
   CustomizationConfig,
@@ -52,6 +54,12 @@ export interface ResumeState {
   isResumeLoading: boolean
   isSaving: boolean
   lastSavedAt: string | null
+  /** Bumped by every edit to the active resume. */
+  editRevision: number
+  /** The edit revision most recently written to the repository. */
+  savedRevision: number
+  /** True when the most recent save of the active resume failed. */
+  saveFailed: boolean
 }
 
 const initialState: ResumeState = {
@@ -61,6 +69,19 @@ const initialState: ResumeState = {
   isResumeLoading: false,
   isSaving: false,
   lastSavedAt: null,
+  editRevision: 0,
+  savedRevision: 0,
+  saveFailed: false,
+}
+
+/** True when the active resume has edits that have not been written to the repository yet. */
+export const selectHasUnsavedChanges = (state: RootState) =>
+  state.resume.activeResume !== null && state.resume.editRevision !== state.resume.savedRevision
+
+/** The template-specific look (colors, fonts, heading style); sizing and spacing stay the user's own. */
+function templateLook(templateId: TemplateId): Partial<CustomizationConfig> {
+  const { primaryColor, accentColor, fontFamily, headingStyle, iconStyle } = getTemplate(templateId).defaultCustomization
+  return { primaryColor, accentColor, fontFamily, headingStyle, iconStyle }
 }
 
 // ---------------------------------------------------------------------------
@@ -86,7 +107,9 @@ export const loadResume = createAppAsyncThunk("resume/loadResume", async (id: st
 export const createNew = createAppAsyncThunk(
   "resume/createNew",
   async ({ templateId, title = "Untitled Resume" }: { templateId: TemplateId; title?: string }) => {
-    const resume = createResume(templateId, title)
+    const base = createResume(templateId, title)
+    // Start from the template's own colors and fonts so the resume matches its gallery preview.
+    const resume: Resume = { ...base, customization: { ...base.customization, ...templateLook(templateId) } }
     await repository.save(resume)
     return resume
   }
@@ -105,34 +128,44 @@ export const remove = createAppAsyncThunk("resume/remove", async (id: string) =>
   return id
 })
 
-export const rename = createAppAsyncThunk("resume/rename", async ({ id, title }: { id: string; title: string }) => {
-  const existing = await repository.get(id)
+/**
+ * Applies a metadata change (title or status) to a stored resume. When it is the resume open in
+ * the builder, the change is applied on top of the in-memory copy so unsaved edits are kept and saved too.
+ */
+async function updateStoredResume(
+  id: string,
+  patch: Pick<Partial<Resume>, "title" | "status">,
+  getState: () => RootState
+): Promise<{ resume: Resume; revision: number | null } | null> {
+  const { activeResume, editRevision } = getState().resume
+  const isActive = activeResume?.id === id
+  const existing = isActive ? activeResume : await repository.get(id)
   if (!existing) return null
-  const updated: Resume = { ...existing, title, updatedAt: new Date().toISOString() }
-  await repository.save(updated)
-  return updated
-})
+  const resume: Resume = { ...existing, ...patch, updatedAt: new Date().toISOString() }
+  await repository.save(resume)
+  return { resume, revision: isActive ? editRevision : null }
+}
+
+export const rename = createAppAsyncThunk(
+  "resume/rename",
+  async ({ id, title }: { id: string; title: string }, { getState }) => updateStoredResume(id, { title }, getState)
+)
 
 export const setStatus = createAppAsyncThunk(
   "resume/setStatus",
-  async ({ id, status }: { id: string; status: ResumeStatus }) => {
-    const existing = await repository.get(id)
-    if (!existing) return null
-    const updated: Resume = { ...existing, status, updatedAt: new Date().toISOString() }
-    await repository.save(updated)
-    return updated
-  }
+  async ({ id, status }: { id: string; status: ResumeStatus }, { getState }) =>
+    updateStoredResume(id, { status }, getState)
 )
 
 /** Saves the active resume. Failures are reported with a toast rather than thrown. */
 export const saveActiveResume = createAppAsyncThunk(
   "resume/saveActiveResume",
   async (_: void, { getState, rejectWithValue }) => {
-    const { activeResume } = getState().resume
+    const { activeResume, editRevision } = getState().resume
     if (!activeResume) return null
     try {
       await repository.save(activeResume)
-      return new Date().toISOString()
+      return { savedAt: new Date().toISOString(), revision: editRevision }
     } catch (err) {
       console.error("[resume-save]", err)
       toast.error("Couldn't save your latest changes. Download a PDF to keep a copy.")
@@ -151,6 +184,23 @@ export const saveNow = createAppAsyncThunk("resume/saveNow", async (_: void, { d
   await dispatch(saveActiveResume())
 })
 
+/**
+ * Switches a resume to another template, adopting that template's colors and fonts, and saves it.
+ * Loads the resume first when it isn't the one open in the builder.
+ */
+export const changeTemplate = createAppAsyncThunk(
+  "resume/changeTemplate",
+  async ({ resumeId, templateId }: { resumeId: string; templateId: TemplateId }, { dispatch, getState, rejectWithValue }) => {
+    if (getState().resume.activeResume?.id !== resumeId) {
+      const loaded = await dispatch(loadResume(resumeId)).unwrap()
+      if (!loaded) return rejectWithValue("Resume not found.")
+    }
+    dispatch(applyTemplate({ templateId, customization: templateLook(templateId) }))
+    await dispatch(saveNow())
+    if (getState().resume.saveFailed) return rejectWithValue("Couldn't save the new template.")
+  }
+)
+
 // ---------------------------------------------------------------------------
 // Edits to the active resume
 // ---------------------------------------------------------------------------
@@ -165,15 +215,29 @@ function editActive<P>(recipe: (draft: Resume, payload: P) => void) {
       if (!state.activeResume) return
       recipe(state.activeResume, action.payload)
       state.activeResume.updatedAt = action.meta.editedAt
+      state.editRevision += 1
     },
     prepare: (payload: P) => ({ payload, meta: { editedAt: new Date().toISOString() } }),
   }
 }
 
-function replaceResume(state: ResumeState, updated: Resume | null) {
-  if (!updated) return
-  state.resumes = state.resumes.map((r) => (r.id === updated.id ? toSummary(updated) : r))
-  if (state.activeResume?.id === updated.id) state.activeResume = updated
+function resetActive(state: ResumeState, resume: Resume | null) {
+  state.activeResume = resume
+  state.editRevision = 0
+  state.savedRevision = 0
+  state.saveFailed = false
+}
+
+function applyStoredUpdate(state: ResumeState, result: { resume: Resume; revision: number | null } | null) {
+  if (!result) return
+  const { resume, revision } = result
+  state.resumes = state.resumes.map((r) => (r.id === resume.id ? toSummary(resume) : r))
+  if (state.activeResume?.id === resume.id) {
+    // Only copy the metadata: edits made while the request was in flight stay in place.
+    state.activeResume.title = resume.title
+    state.activeResume.status = resume.status
+    if (revision !== null) state.savedRevision = Math.max(state.savedRevision, revision)
+  }
 }
 
 type ItemOf<K extends RepeatableKey> = ResumeData[K][number]
@@ -182,9 +246,14 @@ const resumeSlice = createSlice({
   name: "resume",
   initialState,
   reducers: {
-    clearActive: (state) => {
-      state.activeResume = null
-    },
+    clearActive: (state) => resetActive(state, null),
+
+    applyTemplate: editActive<{ templateId: TemplateId; customization: Partial<CustomizationConfig> }>(
+      (draft, { templateId, customization }) => {
+        draft.templateId = templateId
+        Object.assign(draft.customization, customization)
+      }
+    ),
 
     setTemplate: editActive<TemplateId>((draft, templateId) => {
       draft.templateId = templateId
@@ -283,11 +352,11 @@ const resumeSlice = createSlice({
         state.isResumeLoading = true
       })
       .addCase(loadResume.fulfilled, (state, action) => {
-        state.activeResume = action.payload
+        resetActive(state, action.payload)
         state.isResumeLoading = false
       })
       .addCase(loadResume.rejected, (state) => {
-        state.activeResume = null
+        resetActive(state, null)
         state.isResumeLoading = false
       })
       .addCase(createNew.fulfilled, (state, action) => {
@@ -298,19 +367,23 @@ const resumeSlice = createSlice({
       })
       .addCase(remove.fulfilled, (state, action) => {
         state.resumes = state.resumes.filter((r) => r.id !== action.payload)
-        if (state.activeResume?.id === action.payload) state.activeResume = null
+        if (state.activeResume?.id === action.payload) resetActive(state, null)
       })
-      .addCase(rename.fulfilled, (state, action) => replaceResume(state, action.payload))
-      .addCase(setStatus.fulfilled, (state, action) => replaceResume(state, action.payload))
+      .addCase(rename.fulfilled, (state, action) => applyStoredUpdate(state, action.payload))
+      .addCase(setStatus.fulfilled, (state, action) => applyStoredUpdate(state, action.payload))
       .addCase(saveActiveResume.pending, (state) => {
         state.isSaving = true
       })
       .addCase(saveActiveResume.fulfilled, (state, action) => {
         state.isSaving = false
-        if (action.payload) state.lastSavedAt = action.payload
+        if (!action.payload) return
+        state.lastSavedAt = action.payload.savedAt
+        state.savedRevision = Math.max(state.savedRevision, action.payload.revision)
+        state.saveFailed = false
       })
-      .addCase(saveActiveResume.rejected, (state) => {
+      .addCase(saveActiveResume.rejected, (state, action) => {
         state.isSaving = false
+        if (action.payload) state.saveFailed = true
       })
   },
 })
@@ -318,6 +391,8 @@ const resumeSlice = createSlice({
 export const resumeReducer = resumeSlice.reducer
 
 const { actions } = resumeSlice
+
+const { applyTemplate } = actions
 
 export const {
   clearActive,
@@ -354,6 +429,7 @@ export const reorderItems = <K extends RepeatableKey>(key: K, items: ResumeData[
 
 /** Matches every action that edits the active resume, i.e. everything that should trigger an autosave. */
 export const isResumeEdit = isAnyOf(
+  actions.applyTemplate,
   actions.setTemplate,
   actions.setCustomization,
   actions.setPersonal,

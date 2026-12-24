@@ -14,6 +14,7 @@ import { CustomizationPanel } from "@/components/customization/CustomizationPane
 import { getTemplate } from "@/lib/templates/registry"
 import { useAppDispatch, useAppSelector } from "@/store/hooks"
 import { loadResume } from "@/store/resumeSlice"
+import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard"
 
 function BuilderContent() {
   const searchParams = useSearchParams()
@@ -22,6 +23,7 @@ function BuilderContent() {
   const dispatch = useAppDispatch()
   const activeResume = useAppSelector((s) => s.resume.activeResume)
   const isResumeLoading = useAppSelector((s) => s.resume.isResumeLoading)
+  useUnsavedChangesGuard()
   const [customizeOpen, setCustomizeOpen] = React.useState(false)
   const [mobileView, setMobileView] = React.useState<"edit" | "preview">("edit")
 
